@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sổ Suất Ăn</title>
+<style>
+body{font-family:sans-serif;background:#f1f5f9;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:12px;box-sizing:border-box}
+.khung{background:#fff;padding:16px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.08);width:100%;max-width:420px;box-sizing:border-box}
+.tieu-de{text-align:center;font-size:19px;font-weight:bold;color:#1e293b;margin-bottom:14px}
+.luoi{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.thu{font-size:12px;font-weight:bold;color:#64748b;padding-bottom:6px}
+.o-ngay{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:bold;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:10px;cursor:pointer;user-select:none}
+.o-ngay.trong{background:transparent;border:none;cursor:default}
+.o-ngay.hom-nay{border-color:#2563eb;color:#2563eb;background:#eff6ff}
+.o-ngay.da-luu{background:#dcfce7;border-color:#22c55e;color:#15803d}
+.tb-box{margin-top:14px;padding:10px;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:10px;text-align:center;font-size:13px;font-weight:bold;color:#475569}
+.nen-mo{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);align-items:center;justify-content:center;padding:14px;z-index:99}
+.popup{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;text-align:center;max-height:90vh;overflow-y:auto}
+.hai-nut{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px}
+.btn-s{padding:14px;font-size:15px;font-weight:bold;color:#fff;background:#f59e0b;border:none;border-radius:10px;cursor:pointer}
+.btn-c{padding:14px;font-size:15px;font-weight:bold;color:#fff;background:#4f46e5;border:none;border-radius:10px;cursor:pointer}
+.btn-xem{width:100%;padding:12px;font-size:14px;font-weight:bold;color:#fff;background:#0284c7;border:none;border-radius:10px;cursor:pointer;margin-bottom:12px}
+.btn-huy{background:#e2e8f0;color:#475569;border:none;border-radius:8px;padding:8px 16px;font-weight:bold;cursor:pointer}
+.top-bar{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:10px;border-bottom:2px solid #e2e8f0}
+.goi-y{font-size:12px;padding:7px;border-radius:8px;margin-bottom:10px;font-weight:bold;text-align:center}
+table{width:100%;border-collapse:separate;border-spacing:5px;margin-bottom:10px}
+th{font-size:12px;padding:6px 2px;border-radius:6px}
+.b9 input{width:100%;padding:8px 4px;font-size:16px;font-weight:bold;text-align:center;border:2px solid #94a3b8;border-radius:8px;box-sizing:border-box}
+.b9 input[readonly]{background:#f8fafc;border:1.5px dashed #cbd5e1}
+.sg-box{background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:8px;margin-bottom:12px}
+.tbl-sg{border-collapse:collapse;background:#fff;font-size:13px;text-align:center;margin:0}
+.tbl-sg th,.tbl-sg td{border:1px solid #cbd5e1;padding:5px 4px;border-radius:0}
+.tbl-sg th{background:#1e293b;color:#fff;font-size:11px}
+.btn-send{width:100%;padding:14px;font-size:15px;font-weight:bold;color:#fff;background:#16a34a;border:none;border-radius:10px;cursor:pointer}
+.btn-send.sua{background:#d97706}
+.btn-send:disabled{background:#94a3b8}
+.khoi-xem{margin-top:10px;padding:8px;border-radius:10px;text-align:left}
+</style>
+</head>
+<body>
+<div class="khung">
+  <div id="manLich">
+    <div class="tieu-de" id="tieuDe">LỊCH</div>
+    <div class="luoi"><div class="thu">T2</div><div class="thu">T3</div><div class="thu">T4</div><div class="thu">T5</div><div class="thu">T6</div><div class="thu">T7</div><div class="thu" style="color:#dc2626">CN</div></div>
+    <div class="luoi" id="luoiNgay"></div>
+    <div class="tb-box"><label id="lblTB">Chạm vào một ngày trên lịch để bắt đầu</label></div>
+  </div>
+  <div id="manNhap" style="display:none">
+    <div class="top-bar">
+      <button class="btn-huy" onclick="veLich()">◀ Lịch</button>
+      <div id="nhanBuoi" style="font-weight:bold;font-size:13.5px;padding:6px 10px;border-radius:8px"></div>
+    </div>
+    <div class="goi-y" id="goiY"></div>
+    <table class="b9">
+      <tr><th>Mốc</th><th style="background:#e2e8f0">TỔNG</th><th style="background:#fee2e2;color:#b91c1c">MẶN</th><th style="background:#dcfce7;color:#15803d">CHAY</th></tr>
+      <tr><td><b>ĐẦU</b></td><td><input id="dt" readonly value="0"></td><td><input id="dm" placeholder="0" oninput="tinh()"></td><td><input id="dc" placeholder="0" oninput="tinh()"></td></tr>
+      <tr><td><b>GIỮA</b></td><td><input id="gt" readonly value="0"></td><td><input id="gm" placeholder="0" oninput="tinh()"></td><td><input id="gc" placeholder="0" oninput="tinh()"></td></tr>
+      <tr><td><b>CUỐI</b></td><td><input id="ct" readonly value="0"></td><td><input id="cm" placeholder="0" oninput="tinh()"></td><td><input id="cc" placeholder="0" oninput="tinh()"></td></tr>
+    </table>
+    <div class="sg-box">
+      <div style="font-size:12px;font-weight:bold;color:#92400e;text-align:center;margin-bottom:5px">KẾT QUẢ CHÉP SỔ GIẤY (RA PHẦN)</div>
+      <table class="tbl-sg">
+        <tr><th style="text-align:left;padding-left:6px">Mục</th><th>TỔNG</th><th>MẶN</th><th>CHAY</th></tr>
+        <tr><td style="text-align:left;padding-left:6px"><b>Đầu</b></td><td id="s_dt">0</td><td id="s_dm">0</td><td id="s_dc">0</td></tr>
+        <tr style="background:#fef3c7;font-weight:bold"><td style="text-align:left;padding-left:6px;color:#b45309">Ăn Ca 1</td><td id="s_1t">0</td><td id="s_1m">0</td><td id="s_1c">0</td></tr>
+        <tr><td style="text-align:left;padding-left:6px"><b>Giữa</b></td><td id="s_gt">0</td><td id="s_gm">0</td><td id="s_gc">0</td></tr>
+        <tr style="background:#fef3c7;font-weight:bold"><td style="text-align:left;padding-left:6px;color:#b45309">Ăn Ca 2</td><td id="s_2t">0</td><td id="s_2m">0</td><td id="s_2c">0</td></tr>
+        <tr><td style="text-align:left;padding-left:6px"><b>Cuối (Dư)</b></td><td id="s_ct">0</td><td id="s_cm">0</td><td id="s_cc">0</td></tr>
+      </table>
+    </div>
+    <div style="display:grid; grid-template-columns: 2fr 1fr; gap: 8px;">
+      <button class="btn-send" id="btnSend" onclick="gui(false)">SEND (GỬI DỮ LIỆU)</button>
+      <button class="btn-send" id="btnNghi" onclick="gui(true)" style="background:#64748b; font-size:13px;">NGHỈ / KHÔNG ĂN</button>
+    </div>
+    <div id="ttGui" style="text-align:center;font-weight:bold;font-size:13px;margin-top:10px"></div>
+  </div>
+</div>
+
+<div class="nen-mo" id="popup" onclick="this.style.display='none'">
+  <div class="popup" onclick="event.stopPropagation()">
+    <h3 id="tdPopup" style="margin:0 0 6px"></h3>
+    <p style="margin:0;color:#64748b;font-size:14px">Chọn thao tác cho ngày này:</p>
+    <div class="hai-nut">
+      <button class="btn-s" onclick="moNhap('Sáng')">☀ Buổi Sáng</button>
+      <button class="btn-c" onclick="moNhap('Chiều')">🌙 Buổi Chiều</button>
+    </div>
+    <button class="btn-xem" onclick="xemCaNgay()">📋 Xem Sổ Cả Ngày (Sáng + Chiều)</button>
+    
+    <!-- NÚT XÓA ĐƯỢC THÊM VÀO ĐÂY -->
+    <button id="btnXoaNgay" onclick="xulyXoaNgay()" style="width:100%; padding:10px; margin-top:8px; background:#ef4444; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">
+      🗑️ Xóa dữ liệu ngày này
+    </button>
+
+    <button class="btn-huy" onclick="document.getElementById('popup').style.display='none'">Đóng lại</button>
+    <div id="khungXemNgay"></div>
+  </div>
+</div>
+
+
+<script>
+let DangChon="----";
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzRYnD93nQQgjVKmmYuUiTTPamCbeQZCEp5VoeM90qrAlOLos97tK7L1RFhPRRABJax/exec";
+const now = new Date();
+const mocHomNay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+const dsThu = new Array("Chủ Nhật","Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy");
+let ngayISO = "", ngayDep = "", buoi = "", dataSheet = new Array(), tam = {}, dangSua = false;
+
+function dinhDangISO(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+function quyDoi(val) {
+  if (!val) return 0;
+  let s = String(val).trim().toLowerCase();
+  if (!s) return 0;
+  if (buoi === "Sáng") {
+    if (s.endsWith("p")) return parseFloat(s.replace("p","").replace(",",".")) || 0;
+    let c = s.replace(",",".");
+    if (c.includes(".")) {
+      let t = c.split(".");
+      return (parseInt(t.at(0),10) || 0) * 6 + (parseInt(t.at(1),10) || 0);
+    }
+    return (parseInt(c,10) || 0) * 6;
+  }
+  return parseFloat(s.replace("p","").replace(",",".")) || 0;
+}
+
+function taiSheet() {
+  if (!WEB_APP_URL.startsWith("http")) return;
+  fetch(WEB_APP_URL + "?action=getData&t=" + new Date().getTime())
+  
+    .then(r => r.json())
+    .then(rows => { 
+      dataSheet = rows || new Array(); 
+      taoLich(); 
+    })
+    .catch(err => alert("Lỗi tải dữ liệu: " + err));
+}
+
+
+function taoLich() {
+  const ngayBatDau = new Date(mocHomNay);
+  ngayBatDau.setDate(mocHomNay.getDate() - 10);
+  const ngayKetThuc = new Date(mocHomNay);
+  ngayKetThuc.setDate(mocHomNay.getDate() + 17);
+
+  const bdDep = `${String(ngayBatDau.getDate()).padStart(2,"0")}/${String(ngayBatDau.getMonth()+1).padStart(2,"0")}`;
+  const ktDep = `${String(ngayKetThuc.getDate()).padStart(2,"0")}/${String(ngayKetThuc.getMonth()+1).padStart(2,"0")}`;
+  document.getElementById("tieuDe").textContent = `LỊCH (${bdDep} → ${ktDep})`;
+
+  const luoi = document.getElementById("luoiNgay");
+  luoi.innerHTML = "";
+
+  const thuDau = ngayBatDau.getDay();
+  const oTrong = thuDau === 0 ? 6 : thuDau - 1;
+  for (let i = 0; i < oTrong; i++) luoi.innerHTML += '<div class="o-ngay trong"></div>';
+
+  let chayNgay = new Date(ngayBatDau);
+  while (chayNgay <= ngayKetThuc) {
+    const ngayHienHanh = new Date(chayNgay);
+    const d = ngayHienHanh.getDate(), m = ngayHienHanh.getMonth() + 1, y = ngayHienHanh.getFullYear();
+    const iso = dinhDangISO(ngayHienHanh), thu = ngayHienHanh.getDay();
+
+    const o = document.createElement("div");
+    o.className = "o-ngay";
+    o.style.flexDirection = "column";
+    o.innerHTML = (d === 1 || ngayHienHanh.getTime() === ngayBatDau.getTime())
+      ? `<span>${d}</span><span style="font-size:9px;opacity:0.75">/${m}</span>`
+      : `<span>${d}</span>`;
+
+    if (thu === 0) o.style.color = "#dc2626";
+    const laTuongLai = ngayHienHanh.getTime() > mocHomNay.getTime();
+    const laHomNay = ngayHienHanh.getTime() === mocHomNay.getTime();
+
+    if (laTuongLai) {
+      o.style.opacity = "0.45"; o.style.background = "#f1f5f9";
+    } else {
+      const dsNgay = dataSheet.filter(r => String(r.at(0)).startsWith(iso));
+      if (dsNgay.length > 0) {
+        if (dsNgay.every(r => r.at(2) === "Nghỉ")) {
+          o.style.background = "#e2e8f0"; o.style.borderColor = "#94a3b8"; o.style.color = "#475569";
+        } else {
+          o.classList.add("da-luu");
+        }
+      }
+      if (laHomNay) o.classList.add("hom-nay");
+    }
+
+    o.onclick = () => {
+      const dd = String(d).padStart(2,"0"), mm = String(m).padStart(2,"0");
+      const dep = `${dd}/${mm}/${y}`;
+      const lbl = document.getElementById("lblTB");
+      if (laTuongLai) {
+        lbl.style.color = "#dc2626";
+        lbl.textContent = `Không thể chọn ngày ${dep} (lớn hơn ngày hiện tại)!`;
+        return;
+      }
+      lbl.style.color = "#15803d";
+      ngayISO = iso; ngayDep = dep;
+      DangChon=iso;
+      lbl.textContent = `Bạn đang chọn: ${dsThu.at(thu)}, ngày ${ngayDep}`;
+      document.getElementById("tdPopup").textContent = `${ngayDep} (${dsThu.at(thu)})`;
+      document.getElementById("khungXemNgay").innerHTML = "";
+      document.getElementById("popup").style.display = "flex";
+    };
+    luoi.appendChild(o);
+    chayNgay.setDate(chayNgay.getDate() + 1);
+  }
+}
+
+function taoBangBuoiXem(tenBuoi, r, mauNen, mauVien) {
+  if (!r) return `<div class="khoi-xem" style="background:${mauNen};border:1px solid ${mauVien};font-size:12.5px"><b>${DangChon}BUỔI ${tenBuoi.toUpperCase()}:</b> Chưa có dữ liệu</div>`;
+  if (r.at(2) === "Nghỉ") return `<div class="khoi-xem" style="background:${mauNen};border:1px solid ${mauVien};font-size:12.5px"><b>BUỔI ${tenBuoi.toUpperCase()}:</b> Nghỉ / Không ăn</div>`;
+  return `
+    <div class="khoi-xem" style="background:${mauNen};border:1.5px solid ${mauVien}">
+      <div style="font-weight:bold;font-size:13px;margin-bottom:5px;color:#1e293b">BUỔI ${tenBuoi.toUpperCase()}</div>
+      <table class="tbl-sg" style="font-size:12.5px">
+        <tr><th style="text-align:left;padding-left:6px">Mục</th><th>TỔNG</th><th>MẶN</th><th>CHAY</th></tr>
+        <tr><td style="text-align:left;padding-left:6px"><b>Đầu</b></td><td>${r.at(3)}</td><td>${r.at(4)}</td><td>${r.at(5)}</td></tr>
+        <tr style="background:#fef3c7;font-weight:bold"><td style="text-align:left;padding-left:6px;color:#b45309">Ăn Ca 1</td><td>${r.at(12)}</td><td>${r.at(13)}</td><td>${r.at(14)}</td></tr>
+        <tr><td style="text-align:left;padding-left:6px"><b>Giữa</b></td><td>${r.at(6)}</td><td>${r.at(7)}</td><td>${r.at(8)}</td></tr>
+        <tr style="background:#fef3c7;font-weight:bold"><td style="text-align:left;padding-left:6px;color:#b45309">Ăn Ca 2</td><td>${r.at(15)}</td><td>${r.at(16)}</td><td>${r.at(17)}</td></tr>
+        <tr><td style="text-align:left;padding-left:6px"><b>Cuối (Dư)</b></td><td>${r.at(9)}</td><td>${r.at(10)}</td><td>${r.at(11)}</td></tr>
+      </table>
+    </div>`;
+}
+
+function xemCaNgay() {
+  const dsNgay = dataSheet.filter(r => String(r.at(0)).startsWith(ngayISO));
+  const rSang = dsNgay.find(r => r.at(1) === "Sáng");
+  const rChieu = dsNgay.find(r => r.at(1) === "Chiều");
+
+  // Hàm lấy số an toàn (tự động trả về 0 nếu chưa có dữ liệu hoặc buổi đó "Nghỉ")
+  const laySo = (r, idx) => (!r || r.at(2) === "Nghỉ") ? 0 : (Number(r.at(idx)) || 0);
+
+  // 1. Tính Tổng suất ăn Đầu (Sáng + Chiều) dựa theo cột 3 (Tổng), 4 (Mặn), 5 (Chay)
+  const tongSangChieu = laySo(rSang, 3) + laySo(rChieu, 3);
+  const tongMan       = laySo(rSang, 4) + laySo(rChieu, 4);
+  const tongChay      = laySo(rSang, 5) + laySo(rChieu, 5);
+
+  // 2. Tính Tổng Dư Cuối (Sáng + Chiều) dựa theo cột 9 (Tổng), 10 (Mặn), 11 (Chay)
+  const tongDuSangChieu = laySo(rSang, 9) + laySo(rChieu, 9);
+  const duMan           = laySo(rSang, 10) + laySo(rChieu, 10);
+  const duChay          = laySo(rSang, 11) + laySo(rChieu, 11);
+
+  // Khối hiển thị tổng hợp bên dưới (đồng bộ giao diện với bảng của bạn)
+  const htmlTongKet = `
+    <div class="khoi-xem" style="background:#ecfdf5; border:1.5px solid #10b981; margin-top:8px; font-size:13px; line-height:1.7; color:#1e293b">
+      <div>
+        <b>Tổng Sáng + Chiều:</b> <span style="color:#047857; font-weight:bold">${tongSangChieu}</span> &nbsp;|&nbsp;
+        <b>Tổng Mặn:</b> <b>${tongMan}</b> &nbsp;|&nbsp;
+        <b>Tổng Chay:</b> <b>${tongChay}</b>
+      </div>
+      <div>
+        <b>Tổng Dư Sáng + Chiều:</b> <span style="color:#dc2626; font-weight:bold">${tongDuSangChieu}</span> &nbsp;|&nbsp;
+        <b>Dư Mặn:</b> <b>${duMan}</b> &nbsp;|&nbsp;
+        <b>Dư Chay:</b> <b>${duChay}</b>
+      </div>
+    </div>`;
+
+  document.getElementById("khungXemNgay").innerHTML =
+    taoBangBuoiXem("Sáng", rSang, "#fffbeb", "#f59e0b") +
+    taoBangBuoiXem("Chiều", rChieu, "#eef2ff", "#6366f1") +
+    htmlTongKet;
+}
+
+function moNhap(b) {
+  buoi = b;
+  document.getElementById("popup").style.display = "none";
+  document.getElementById("manLich").style.display = "none";
+  document.getElementById("manNhap").style.display = "block";
+  document.getElementById("ttGui").textContent = "";
+
+  const nb = document.getElementById("nhanBuoi"), gy = document.getElementById("goiY"), btn = document.getElementById("btnSend");
+  nb.textContent = `${ngayDep} • Buổi ${b}`;
+  nb.style.background = b === "Sáng" ? "#fef3c7" : "#e0e7ff";
+  nb.style.color = b === "Sáng" ? "#b45309" : "#3730a3";
+  gy.style.background = nb.style.background; gy.style.color = nb.style.color;
+  gy.textContent = b === "Sáng" ? "Sáng (1 cây = 6 phần): Nhập 7.3 (7 cây 3 phần) hoặc 7p (7 phần)" : "Buổi Chiều: Nhập trực tiếp số phần ăn";
+
+  const cu = dataSheet.find(r => String(r.at(0)).startsWith(ngayISO) && r.at(1) === b);
+  const ids = new Array("dm","dc","gm","gc","cm","cc");
+  const cols = new Array(4, 5, 7, 8, 10, 11);
+  if (cu) {
+    dangSua = true;
+    btn.textContent = cu.at(2) === "Nghỉ" ? "SỬA LẠI THÀNH CÓ ĂN" : "CẬP NHẬT SỬA ĐỔI";
+    btn.classList.add("sua");
+    ids.forEach((id, idx) => {
+      let v = cu.at(cols.at(idx));
+      document.getElementById(id).value = (v && v !== "0") ? (b === "Sáng" ? v + "p" : v) : "";
+    });
+    if (cu.at(2) === "Nghỉ") {
+      document.getElementById("ttGui").style.color = "#64748b";
+      document.getElementById("ttGui").textContent = "Buổi này đang được đánh dấu là NGHỈ / KHÔNG ĂN";
+    }
+  } else {
+    dangSua = false;
+    btn.textContent = "SEND (GỬI DỮ LIỆU)";
+    btn.classList.remove("sua");
+    ids.forEach(id => document.getElementById(id).value = "");
+  }
+  tinh();
+}
+
+function xulyXoaNgay() {
+  var ngayCanXoa = DangChon;
+  if (!ngayCanXoa) return;
+  
+  var btn = document.getElementById("btnXoaNgay");
+  btn.innerText = "⏳ Đang xóa...";
+  btn.disabled = true;
+
+  // 2. Gửi lệnh xóa qua link Web App (chạy được trên mọi trình duyệt và Zalo)
+  fetch(WEB_APP_URL, {
+    method: "POST",
+    body: JSON.stringify({
+      action: "delete",
+      ngay: ngayCanXoa.trim()
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    alert("Đã xóa thành công " + data.count + " dòng của ngày " + ngayCanXoa);
+    location.reload(); // Tải lại trang để cập nhật lịch
+  })
+  .catch(err => {
+    alert("Có lỗi xảy ra: " + err);
+  })
+  .finally(() => {
+    btn.innerText = "🗑 Xóa dữ liệu ngày này";
+    btn.disabled = false;
+  });
+}
+  
+function veLich() {
+  document.getElementById("manNhap").style.display = "none";
+  document.getElementById("manLich").style.display = "block";
+}
+
+function tinh() {
+  const v = id => document.getElementById(id).value;
+  const dm = quyDoi(v("dm")), dc = quyDoi(v("dc")), dt = dm + dc;
+  const gm = quyDoi(v("gm")), gc = quyDoi(v("gc")), gt = gm + gc;
+  const cm = quyDoi(v("cm")), cc = quyDoi(v("cc")), ct = cm + cc;
+
+  document.getElementById("dt").value = dt;
+  document.getElementById("gt").value = gt;
+  document.getElementById("ct").value = ct;
+
+  const coG = v("gm").trim() !== "" || v("gc").trim() !== "";
+  const c1m = coG ? dm - gm : 0, c1c = coG ? dc - gc : 0, c1t = c1m + c1c;
+  const coC = v("cm").trim() !== "" || v("cc").trim() !== "";
+  const c2m = (coG && coC) ? gm - cm : 0, c2c = (coG && coC) ? gc - cc : 0, c2t = c2m + c2c;
+
+  const map = {s_dt:dt,s_dm:dm,s_dc:dc,s_1t:c1t,s_1m:c1m,s_1c:c1c,s_gt:gt,s_gm:gm,s_gc:gc,s_2t:c2t,s_2m:c2m,s_2c:c2c,s_ct:ct,s_cm:cm,s_cc:cc};
+  for (let k in map) document.getElementById(k).textContent = map[k];
+
+  tam = {dau_tong:dt,dau_man:dm,dau_chay:dc,giua_tong:gt,giua_man:gm,giua_chay:gc,cuoi_tong:ct,cuoi_man:cm,cuoi_chay:cc,an_ca1_tong:c1t,an_ca1_man:c1m,an_ca1_chay:c1c,an_ca2_tong:c2t,an_ca2_man:c2m,an_ca2_chay:c2c};
+}
+
+function gui(laNghi) {
+  const btn = document.getElementById("btnSend");
+  const btnNghi = document.getElementById("btnNghi");
+  const tt = document.getElementById("ttGui");
+
+  // 1. Sửa lại điều kiện kiểm tra đúng chuẩn link Google Apps Script
+  if (!WEB_APP_URL.startsWith("https://script.google.com")) {
+    tt.style.color = "#dc2626";
+    tt.textContent = "LỖI: Bạn chưa dán đúng link Web App URL (phải bắt đầu bằng https://script.google.com)!";
+    return;
+  }
+
+  const payload = laNghi ? {
+    ngay: ngayISO, buoi: buoi, trang_thai: "Nghỉ",
+    dau_tong:0,dau_man:0,dau_chay:0,giua_tong:0,giua_man:0,giua_chay:0,cuoi_tong:0,cuoi_man:0,cuoi_chay:0,
+    an_ca1_tong:0,an_ca1_man:0,an_ca1_chay:0,an_ca2_tong:0,an_ca2_man:0,an_ca2_chay:0
+  } : { ngay: ngayISO, buoi: buoi, trang_thai: "Có ăn", ...tam };
+
+  const keyChoGui = `cho_gui_${ngayISO}_${buoi}`;
+
+  // 2. Kiểm tra mất mạng ngay lập tức -> Lưu vào hàng đợi gửi bù và báo rõ cho người dùng
+  if (!navigator.onLine) {
+    localStorage.setItem(keyChoGui, JSON.stringify(payload));
+    tt.style.color = "#d97706"; // Màu cam cảnh báo
+    tt.textContent = "⚠ ĐANG MẤT MẠNG: Dữ liệu đã lưu an toàn trên máy, sẽ tự động đẩy lên Sheet ngay khi có mạng!";
+    return;
+  }
+
+  btn.disabled = true;
+  btnNghi.disabled = true;
+  tt.style.color = "#2563eb";
+  tt.textContent = "Đang gửi và chờ Google Sheet xác nhận...";
+
+  fetch(WEB_APP_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" }, // Khai báo rõ định dạng để tránh lỗi CORS trên điện thoại
+    body: JSON.stringify(payload)
+  })
+  .then(res => {
+    if (!res.ok) throw new Error("Link Web App không hợp lệ hoặc chưa cấp quyền!");
+    return res.text();
+  })
+  .then(ketQua => {
+    if (ketQua.trim() === "OK") {
+      coThayDoiChuaGui = false;
+      // Xóa sạch cả bản nháp lẫn hàng đợi gửi bù vì Google đã xác nhận lưu xong
+      localStorage.removeItem(`nhap_${ngayISO}_${buoi}`);
+      localStorage.removeItem(keyChoGui);
+
+      tt.style.color = "#16a34a";
+      tt.textContent = laNghi
+        ? `✓ Google Sheet đã xác nhận: ${ngayDep} (${buoi}) NGHỈ!`
+        : (dangSua ? `✓ Google Sheet đã SỬA ĐÈ ${ngayDep} (${buoi})!` : `✓ Google Sheet đã LƯU MỚI ${ngayDep} (${buoi})!`);
+      setTimeout(taiSheet, 800);
+    } else {
+      throw new Error("Sheet không trả về xác nhận OK (Kiểm tra lại quyền Anyone)");
+    }
+  })
+  .catch(e => {
+    // Nếu mạng chập chờn gây rớt giữa chừng -> lưu ngay vào hàng đợi gửi bù để không bao giờ mất dữ liệu
+    localStorage.setItem(keyChoGui, JSON.stringify(payload));
+    tt.style.color = "#dc2626";
+    tt.textContent = "✗ CHƯA LƯU ĐƯỢC (" + e.message + "). Máy đã giữ lại dữ liệu để tự gửi bù khi mạng ổn định!";
+  })
+  .finally(() => {
+    btn.disabled = false;
+    btnNghi.disabled = false;
+  });
+}
+
+taoLich();
+taiSheet();
+
+// --- BỔ SUNG TÍNH NĂNG TỰ ĐỘNG LƯU NHÁP & TỰ GỬI KHI THOÁT TRÌNH DUYỆT ---
+let coThayDoiChuaGui = false;
+
+// 1. Ghi nhận mỗi khi người dùng gõ số vào 6 ô nhập liệu
+const dsOInput = new Array("dm", "dc", "gm", "gc", "cm", "cc");
+dsOInput.forEach(id => {
+  document.getElementById(id).addEventListener("input", () => {
+    coThayDoiChuaGui = true;
+    // Lưu ngay bản nháp vào bộ nhớ điện thoại theo chìa khóa: nhap_YYYY-MM-DD_Buoi
+    const khoaNhap = `nhap_${ngayISO}_${buoi}`;
+    const duLieuNhap = {
+      ngay: ngayISO,
+      buoi: buoi,
+      dm: document.getElementById("dm").value,
+      dc: document.getElementById("dc").value,
+      gm: document.getElementById("gm").value,
+      gc: document.getElementById("gc").value,
+      cm: document.getElementById("cm").value,
+      cc: document.getElementById("cc").value,
+      ketQua: tam
+    };
+    localStorage.setItem(khoaNhap, JSON.stringify(duLieuNhap));
+    document.getElementById("ttGui").style.color = "#d97706";
+    document.getElementById("ttGui").textContent = "Đã lưu nháp trên máy (Sẽ tự gửi nếu bạn thoát)...";
+  });
+});
+
+// 2. Hàm tự động gửi ngầm lên Google Sheet khi người dùng thoát hoặc chuyển ứng dụng
+function tuDongGuiKhiThoat() {
+  if (!coThayDoiChuaGui || !ngayISO || !buoi) return;
+  if (!WEB_APP_URL.startsWith("http")) return;
+
+  const payload = {
+    ngay: ngayISO,
+    buoi: buoi,
+    trang_thai: "Có ăn",
+    ...tam
+  };
+
+  // Lưu dự phòng vào danh sách chờ gửi (phòng khi mất mạng lúc thoát)
+  const keyChoGui = `cho_gui_${ngayISO}_${buoi}`;
+  localStorage.setItem(keyChoGui, JSON.stringify(payload));
+
+  // Nếu đang mất mạng rõ ràng -> dừng luôn, giữ nguyên dữ liệu trong máy chờ lần mở sau
+  if (!navigator.onLine) return;
+
+  fetch(WEB_APP_URL, {
+    method: "POST",
+    mode: "no-cors",
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).then(() => {
+    // Gửi đi thành công -> xóa cả bản nháp và bản chờ gửi
+    coThayDoiChuaGui = false;
+    localStorage.removeItem(`nhap_${ngayISO}_${buoi}`);
+    localStorage.removeItem(keyChoGui);
+  }).catch(() => {
+    // Nếu mạng chập chờn gây lỗi -> vẫn giữ nguyên keyChoGui để lần sau mở lại sẽ gửi bù
+  });
+}
+
+// Hàm tự động kiểm tra và gửi bù dữ liệu bị kẹt do mất mạng trước đó
+function kiemTraVaGuiBu() {
+  if (!navigator.onLine || !WEB_APP_URL.startsWith("http")) return;
+
+  Object.keys(localStorage).forEach(key => {
+    if (key.startsWith("cho_gui_")) {
+      const dataStr = localStorage.getItem(key);
+      if (!dataStr) return;
+
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" }, // Bỏ no-cors để lấy xác nhận thật
+        body: dataStr
+      })
+      .then(res => {
+        if (res.ok) {
+          localStorage.removeItem(key);
+          localStorage.removeItem(key.replace("cho_gui_", "nhap_"));
+          alert("✅ Đã tự động gửi bù dữ liệu lần trước bị kẹt do mất mạng!");
+        }
+      })
+      .catch(() => {
+        // Vẫn lỗi thì giữ lại, lần sau có mạng ổn định sẽ gửi tiếp
+      });
+    }
+  });
+}
+
+// 1. Tự gửi ngầm khi vuốt thoát app / khóa màn hình
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    tuDongGuiKhiThoat();
+  } else if (document.visibilityState === "visible") {
+    // Khi mở lại tab từ nền -> kiểm tra gửi bù ngay
+    kiemTraVaGuiBu();
+  }
+});
+
+// 2. Tự động gửi bù ngay khi điện thoại vừa có mạng trở lại hoặc vừa mở file
+window.addEventListener("online", kiemTraVaGuiBu);
+window.addEventListener("load", kiemTraVaGuiBu);
+
+
+</script>
+</body>
+</html>
