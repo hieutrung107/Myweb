@@ -91,7 +91,9 @@ th{font-size:12px;padding:6px 2px;border-radius:6px}
       🗑️ Xóa dữ liệu ngày này
     </button>
 
-    <button class="btn-huy" onclick="document.getElementById('popup').style.display='none'">Đóng lại</button>
+    <button class="btn-huy" style="margin-top: 15px; padding: 12px 24px;" onclick="document.getElementById('popup').style.display='none'">Đóng lại</button>
+
+    
     <div id="khungXemNgay"></div>
   </div>
 </div>
@@ -305,6 +307,12 @@ function moNhap(b) {
 function xulyXoaNgay() {
   var ngayCanXoa = DangChon;
   if (!ngayCanXoa) return;
+
+  // Thêm hộp thoại xác nhận trước khi xóa
+  var xacNhan = confirm("⚠️ Bạn có chắc chắn muốn xóa toàn bộ dữ liệu của ngày " + ngayCanXoa + " không?\nHành động này không thể hoàn tác!");
+  if (!xacNhan) {
+    return; // Nếu người dùng bấm Hủy (Cancel) thì dừng lại, không xóa gì cả
+  }
   
   var btn = document.getElementById("btnXoaNgay");
   btn.innerText = "⏳ Đang xóa...";
@@ -331,7 +339,8 @@ function xulyXoaNgay() {
     btn.disabled = false;
   });
 }
-  
+
+    
 function veLich() {
   document.getElementById("manNhap").style.display = "none";
   document.getElementById("manLich").style.display = "block";
@@ -454,11 +463,11 @@ dsOInput.forEach(id => {
     };
     localStorage.setItem(khoaNhap, JSON.stringify(duLieuNhap));
     document.getElementById("ttGui").style.color = "#d97706";
-    document.getElementById("ttGui").textContent = "Đã lưu nháp trên máy (Sẽ tự gửi nếu bạn thoát)...";
+    document.getElementById("ttGui").textContent = "--";
   });
 });
 
-// 2. Hàm tự động gửi ngầm lên Google Sheet khi người dùng thoát hoặc chuyển ứng dụng
+// 2. Hàm tự động gửi ngầm lên Goole Sheet khi người dùng thoát hoặc chuyển ứng dụng
 function tuDongGuiKhiThoat() {
   if (!coThayDoiChuaGui || !ngayISO || !buoi) return;
   if (!WEB_APP_URL.startsWith("http")) return;
