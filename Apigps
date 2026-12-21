@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lấy GPS & Địa Chỉ - Goong API</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 15px;
+      max-width: 500px;
+      margin: auto;
+      background-color: #f4f6f8;
+    }
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    h3 {
+      margin-top: 0;
+      color: #1a73e8;
+      text-align: center;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+    .btn-gps {
+      background-color: #1a73e8;
+      color: white;
+    }
+    .btn-copy {
+      background-color: #28a745;
+      color: white;
+    }
+    .btn-map {
+      background-color: #ff9800;
+      color: white;
+    }
+    textarea {
+      width: 100%;
+      height: 110px;
+      padding: 10px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      box-sizing: border-box;
+      margin-bottom: 12px;
+      resize: vertical;
+    }
+    .status {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h3>Định Vị GPS & Địa Chỉ</h3>
+  
+  <button class="btn-gps" onclick="layViTri()">📍 Lấy Tọa Độ & Địa Chỉ</button>
+  
+  <div class="status" id="trangThai">Sẵn sàng...</div>
+  
+  <textarea id="ketQua" placeholder="Kết quả dạng: Lat;Long;Địa chỉ sẽ hiện ở đây..."></textarea>
+  
+  <button class="btn-copy" onclick="saoChep()">📋 Sao Chép Kết Quả</button>
+  <button class="btn-map" onclick="moBanDo()">🗺️ Xem Trên Google Maps</button>
+</div>
+
+<script>
+  const GOONG_API_KEY = "K34UEwMh5rsHOUVjWQa5Q9mj1l1sqa71T6Bf0bqi";
+  let currentLat = "";
+  let currentLng = "";
+
+  function layViTri() {
+    const trangThai = document.getElementById("trangThai");
+    const ketQua = document.getElementById("ketQua");
+
+    if (!navigator.geolocation) {
+      trangThai.innerText = "Trình duyệt không hỗ trợ GPS!";
+      return;
+    }
+
+    trangThai.innerText = "Đang dò tìm vệ tinh GPS...";
+
+    navigator.geolocation.getCurrentPosition(
+      function(position) {
+        currentLat = position.coords.latitude;
+        currentLng = position.coords.longitude;
+        trangThai.innerText = "Đã có tọa độ. Đang dịch địa chỉ từ Goong...";
+
+        // Gọi thẳng Goong API không cần proxy khi chạy trên GitHub Pages (HTTPS)
+        const url = "https://" + "rsapi.goong.io" + "/Geocode?latlng=" + currentLat + "," + currentLng + "&api_key=" + GOONG_API_KEY;
+
+        fetch(url)
+          .then(function(response) {
+            if (!response.ok) {
+              throw new Error("HTTP " + response.status);
+            }
+            return response.json();
+          })
+          .then(function(data) {
+            if (data.results && data.results.length > 0) {
+              const diaChi = data.results[0].formatted_address;
+              ketQua.value = currentLat + ";" + currentLng + ";" + diaChi;
+              trangThai.innerText = "Lấy địa chỉ thành công!";
+            } else {
+              ketQua.value = currentLat + ";" + currentLng + ";Không tìm thấy tên đường";
+              trangThai.innerText = "Không tìm thấy địa chỉ cụ thể.";
+            }
+          })
+          .catch(function(error) {
+            ketQua.value = currentLat + ";" + currentLng + ";Lỗi: " + error.message;
+            trangThai.innerText = "Lỗi kết nối: " + error.message;
+          });
+      },
+      function(error) {
+        trangThai.innerText = "Lỗi GPS: Vui lòng bật vị trí (Location) và cấp quyền.";
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+      }
+    );
+  }
+
+  function saoChep() {
+    const ketQua = document.getElementById("ketQua");
+    if (!ketQua.value) return;
+    ketQua.select();
+    document.execCommand("copy");
+    document.getElementById("trangThai").innerText = "Đã sao chép vào bộ nhớ tạm!";
+  }
+
+  function moBanDo() {
+    if (!currentLat || !currentLng) {
+      alert("Bạn chưa lấy tọa độ GPS!");
+      return;
+    }
+    const mapUrl = "https://" + "https://google.com" + "/maps?q=" + currentLat + "," + currentLng;
+    window.open(mapUrl, "_blank");
+  }
+</script>
+
+</body>
+</html>
