@@ -33,21 +33,35 @@
       cursor: pointer;
       margin-bottom: 12px;
     }
-    .btn-gps {
-      background-color: #1a73e8;
-      color: white;
+    .btn-gps { background-color: #1a73e8; color: white; }
+    .btn-auto { background-color: #6f42c1; color: white; }
+    .btn-auto.dang-chay { background-color: #dc3545; }
+    .btn-copy { background-color: #28a745; color: white; }
+    .btn-map { background-color: #ff9800; color: white; }
+
+    .slider-box {
+      background-color: #f1f3f4;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      text-align: center;
     }
-    .btn-copy {
-      background-color: #28a745;
-      color: white;
+    .slider-box label {
+      font-size: 16px;
+      font-weight: bold;
+      color: #333;
+      display: block;
+      margin-bottom: 6px;
     }
-    .btn-map {
-      background-color: #ff9800;
-      color: white;
+    .slider-box input[type="range"] {
+      width: 100%;
+      height: 28px;
+      cursor: pointer;
     }
+
     textarea {
       width: 100%;
-      height: 110px;
+      height: 100px;
       padding: 10px;
       font-size: 15px;
       border: 1px solid #ccc;
@@ -61,6 +75,62 @@
       color: #555;
       margin-bottom: 10px;
       text-align: center;
+      font-weight: bold;
+    }
+
+    /* Khung hiển thị Full màn hình 15 giây */
+    #manHinhTo {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: #000000;
+      color: #ffeb3b;
+      z-index: 9999;
+      box-sizing: border-box;
+      padding: 12px 15px;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      overflow-y: auto;
+    }
+
+    #thanhThongTin {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      border-bottom: 3px solid #444;
+      padding-bottom: 12px;
+    }
+    #gioHienTai {
+      font-size: clamp(60px, 18vw, 96px);
+      font-weight: 900;
+      line-height: 1.05;
+      color: #00e676;
+    }
+    #phanTramPin {
+      font-size: clamp(54px, 16vw, 88px);
+      font-weight: 900;
+      line-height: 1.05;
+      color: #00b0ff;
+    }
+
+    #noiDungTo {
+      font-size: clamp(46px, 12vw, 76px);
+      font-weight: 900;
+      line-height: 1.15;
+      word-break: break-word;
+      margin: auto 0;
+      padding: 10px 0;
+    }
+    #demNguoc {
+      font-size: 18px;
+      color: #aaaaaa;
+      padding-top: 8px;
     }
   </style>
 </head>
@@ -69,9 +139,21 @@
 <div class="card">
   <h3>Định Vị GPS & Địa Chỉ</h3>
   
-  <button class="btn-gps" onclick="layViTri()">📍 Lấy Tọa Độ & Địa Chỉ</button>
+  <button class="btn-gps" onclick="layViTri(false)">📍 Lấy Ngay 1 Lần</button>
+
+  <div class="slider-box">
+    <label for="thanhPhut">Chu kỳ tự động: <span id="hienThiPhut" style="color:#6f42c1;">1</span> phút / lần</label>
+    <input type="range" id="thanhPhut" min="1" max="10" step="1" value="1" oninput="doiSoPhut(this.value)">
+  </div>
+
+  <div class="slider-box">
+    <label for="thanhKhoangCach">Bỏ qua nếu di chuyển dưới: <span id="hienThiKhoangCach" style="color:#e65100;">20</span> mét</label>
+    <input type="range" id="thanhKhoangCach" min="10" max="100" step="5" value="20" oninput="doiKhoangCach(this.value)">
+  </div>
+
+  <button class="btn-auto" id="btnAuto" onclick="batTatTuDong()">⏱️ Bật Tự Động (1 Phút / Lần)</button>
   
-  <div class="status" id="trangThai">Sẵn sàng...</div>
+  <div class="status" id="trangThai">Sẵn sàng (Bỏ qua nếu di chuyển &lt; 20m)</div>
   
   <textarea id="ketQua" placeholder="Kết quả dạng: Lat;Long;Địa chỉ sẽ hiện ở đây..."></textarea>
   
@@ -79,12 +161,223 @@
   <button class="btn-map" onclick="moBanDo()">🗺️ Xem Trên Google Maps</button>
 </div>
 
+<!-- Div Full màn hình cảnh báo -->
+<div id="manHinhTo" onclick="dongManHinhTo()">
+  <div id="thanhThongTin">
+    <div id="gioHienTai">--:--</div>
+    <div id="phanTramPin">🔋 --%</div>
+  </div>
+  <div id="noiDungTo">Đang tải địa chỉ...</div>
+  <div id="demNguoc">Tự đóng sau 15s (Chạm để tắt)</div>
+</div>
+
 <script>
   const GOONG_API_KEY = "K34UEwMh5rsHOUVjWQa5Q9mj1l1sqa71T6Bf0bqi";
+  let khoangCachToiThieu = 20; // Mặc định 20 mét, thay đổi theo thanh trượt
+
   let currentLat = "";
   let currentLng = "";
+  let lastLat = null;
+  let lastLng = null;
 
-  function layViTri() {
+  let soPhutLap = 1;
+  let autoTimer = null;
+  let hideTimer = null;
+  let countTimer = null;
+  let wakeLock = null;
+  // KẾT THÚC PHẦN 1
+  // BẮT ĐẦU PHẦN 2
+  function tinhKhoangCachMet(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  function doiSoPhut(val) {
+    soPhutLap = parseInt(val, 10);
+    document.getElementById("hienThiPhut").innerText = soPhutLap;
+    const btn = document.getElementById("btnAuto");
+
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = setInterval(function() {
+        layViTri(true);
+      }, soPhutLap * 60000);
+      btn.innerText = "⏹️ Đang Chạy (" + soPhutLap + " Phút / Lần)";
+    } else {
+      btn.innerText = "⏱️ Bật Tự Động (" + soPhutLap + " Phút / Lần)";
+    }
+  }
+
+  function doiKhoangCach(val) {
+    khoangCachToiThieu = parseInt(val, 10);
+    document.getElementById("hienThiKhoangCach").innerText = khoangCachToiThieu;
+    if (!autoTimer) {
+      document.getElementById("trangThai").innerText = "Sẵn sàng (Bỏ qua nếu di chuyển < " + khoangCachToiThieu + "m)";
+    }
+  }
+
+  async function capNhatGioVaPin() {
+    const now = new Date();
+    const gioSo = now.getHours();
+    const phutSo = now.getMinutes();
+    const gioStr = String(gioSo).padStart(2, '0');
+    const phutStr = String(phutSo).padStart(2, '0');
+    
+    document.getElementById("gioHienTai").innerText = gioStr + ":" + phutStr;
+
+    let mucPin = null;
+    try {
+      if ('getBattery' in navigator) {
+        const battery = await navigator.getBattery();
+        mucPin = Math.round(battery.level * 100);
+        const dangSac = battery.charging ? "⚡" : "🔋";
+        document.getElementById("phanTramPin").innerText = dangSac + mucPin + "%";
+        document.getElementById("phanTramPin").style.display = "block";
+      } else {
+        document.getElementById("phanTramPin").style.display = "none";
+      }
+    } catch (e) {
+      document.getElementById("phanTramPin").style.display = "none";
+    }
+
+    return { gio: gioSo, phut: phutSo, pin: mucPin };
+  }
+
+  function docThongBao(gio, phut, pin, diaChi) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+
+      let vanBan = "Bây giờ là " + gio + " giờ " + phut + " phút. ";
+      if (pin !== null) {
+        vanBan += "Số pin còn lại là " + pin + " phần trăm. ";
+      }
+      vanBan += "Địa chỉ: " + diaChi;
+
+      const msg = new SpeechSynthesisUtterance(vanBan);
+      msg.lang = "vi-VN";
+      msg.rate = 1.05;
+      msg.volume = 1.0;
+      window.speechSynthesis.speak(msg);
+    } catch (e) {}
+  }
+
+  function phatTiengBip(tanSo, thoiLuong) {
+    return new Promise(function(resolve) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        
+        osc.type = "sine";
+        osc.frequency.value = tanSo;
+        gain.gain.value = 0.6;
+        
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        
+        osc.start();
+        setTimeout(function() {
+          osc.stop();
+          ctx.close();
+          resolve();
+        }, thoiLuong);
+      } catch (e) {
+        resolve();
+      }
+    });
+  }
+
+  async function keuHaiTiengBip() {
+    await phatTiengBip(950, 180);
+    await new Promise(r => setTimeout(r, 150));
+    await phatTiengBip(1100, 220);
+  }
+
+  async function hienThiCanhBao(diaChi) {
+    const thongTin = await capNhatGioVaPin();
+    await keuHaiTiengBip();
+
+    const manHinhTo = document.getElementById("manHinhTo");
+    const noiDungTo = document.getElementById("noiDungTo");
+    const demNguoc = document.getElementById("demNguoc");
+
+    noiDungTo.innerText = diaChi;
+    manHinhTo.style.display = "flex";
+
+    docThongBao(thongTin.gio, thongTin.phut, thongTin.pin, diaChi);
+
+    clearTimeout(hideTimer);
+    clearInterval(countTimer);
+
+    let giay = 15;
+    demNguoc.innerText = "Tự đóng sau " + giay + "s (Chạm để tắt)";
+    
+    countTimer = setInterval(function() {
+      giay--;
+      if (giay > 0) {
+        demNguoc.innerText = "Tự đóng sau " + giay + "s (Chạm để tắt)";
+      }
+    }, 1000);
+
+    hideTimer = setTimeout(function() {
+      dongManHinhTo();
+    }, 15000);
+  }
+
+  function dongManHinhTo() {
+    document.getElementById("manHinhTo").style.display = "none";
+    clearTimeout(hideTimer);
+    clearInterval(countTimer);
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  async function batTatTuDong() {
+    const btn = document.getElementById("btnAuto");
+    const trangThai = document.getElementById("trangThai");
+
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+      btn.innerText = "⏱️ Bật Tự Động (" + soPhutLap + " Phút / Lần)";
+      btn.classList.remove("dang-chay");
+      trangThai.innerText = "Đã tắt chế độ tự động.";
+      if (wakeLock) { wakeLock.release(); wakeLock = null; }
+    } else {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (err) {}
+
+      if ('speechSynthesis' in window) {
+        const initMsg = new SpeechSynthesisUtterance("");
+        window.speechSynthesis.speak(initMsg);
+      }
+
+      lastLat = null;
+      lastLng = null;
+
+      btn.innerText = "⏹️ Đang Chạy (" + soPhutLap + " Phút / Lần)";
+      btn.classList.add("dang-chay");
+      
+      layViTri(true);
+      autoTimer = setInterval(function() {
+        layViTri(true);
+      }, soPhutLap * 60000);
+    }
+  }
+
+  function layViTri(isAuto) {
     const trangThai = document.getElementById("trangThai");
     const ketQua = document.getElementById("ketQua");
 
@@ -93,42 +386,59 @@
       return;
     }
 
-    trangThai.innerText = "Đang dò tìm vệ tinh GPS...";
+    trangThai.innerText = "Đang kiểm tra vị trí GPS...";
 
     navigator.geolocation.getCurrentPosition(
-      function(position) {
+      async function(position) {
         currentLat = position.coords.latitude;
         currentLng = position.coords.longitude;
-        trangThai.innerText = "Đã có tọa độ. Đang dịch địa chỉ từ Goong...";
 
-        // Nối chuỗi bằng dấu + và bọc qua corsproxy để tránh lỗi Failed to fetch
-        const goongUrl = "https://" + "rsapi.goong.io" + "/geocode?latlng=" + currentLat + "," + currentLng + "&api_key=" + GOONG_API_KEY;
-        const url = "https://" + "corsproxy.io" + "/?" + encodeURIComponent(goongUrl);
+        if (isAuto && lastLat !== null && lastLng !== null) {
+          const khoangCach = tinhKhoangCachMet(lastLat, lastLng, currentLat, currentLng);
+          if (khoangCach < khoangCachToiThieu) {
+            trangThai.innerText = "Đứng yên (cách mốc cũ " + Math.round(khoangCach) + "m < " + khoangCachToiThieu + "m) - Bỏ qua lúc " + new Date().toLocaleTimeString();
+            return;
+          }
+        }
 
-        fetch(url)
-          .then(function(response) {
-            if (!response.ok) {
-              throw new Error("HTTP " + response.status);
-            }
-            return response.json();
-          })
-          .then(function(data) {
-            if (data.results && data.results.length > 0) {
-              const diaChi = data.results[0].formatted_address;
-              ketQua.value = currentLat + ";" + currentLng + ";" + diaChi;
-              trangThai.innerText = "Lấy địa chỉ thành công!";
-            } else {
-              ketQua.value = currentLat + ";" + currentLng + ";Không tìm thấy tên đường";
-              trangThai.innerText = "Không tìm thấy địa chỉ cụ thể.";
-            }
-          })
-          .catch(function(error) {
-            ketQua.value = currentLat + ";" + currentLng + ";Lỗi: " + error.message;
-            trangThai.innerText = "Lỗi kết nối Goong API (" + error.message + ")";
-          });
+        lastLat = currentLat;
+        lastLng = currentLng;
+
+        trangThai.innerText = "Đang dịch địa chỉ từ Goong...";
+
+        const localUrl = "/api?latlng=" + currentLat + "," + currentLng + "&api_key=" + GOONG_API_KEY;
+        const directUrl = "https://" + "rsapi.goong.io" + "/Geocode?latlng=" + currentLat + "," + currentLng + "&api_key=" + GOONG_API_KEY;
+
+        let data = null;
+        try {
+          const res = await fetch(localUrl);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          data = await res.json();
+        } catch (err1) {
+          try {
+            const res2 = await fetch(directUrl);
+            if (!res2.ok) throw new Error("HTTP " + res2.status);
+            data = await res2.json();
+          } catch (err2) {
+            ketQua.value = currentLat + ";" + currentLng + ";Lỗi kết nối (Kiểm tra Pydroid 3 chạy ngầm)";
+            trangThai.innerText = "Lỗi kết nối: " + err1.message;
+            return;
+          }
+        }
+
+        if (data && data.results && data.results.length > 0) {
+          const diaChi = data.results[0].formatted_address;
+          ketQua.value = currentLat + ";" + currentLng + ";" + diaChi;
+          trangThai.innerText = "Cập nhật lúc: " + new Date().toLocaleTimeString();
+          
+          hienThiCanhBao(diaChi);
+        } else {
+          ketQua.value = currentLat + ";" + currentLng + ";Không tìm thấy tên đường";
+          trangThai.innerText = "Không tìm thấy địa chỉ cụ thể.";
+        }
       },
       function(error) {
-        trangThai.innerText = "Lỗi GPS: Vui lòng bật vị trí (Location) và cấp quyền.";
+        trangThai.innerText = "Lỗi GPS: Vui lòng bật vị trí (Location).";
       },
       {
         enableHighAccuracy: true,
